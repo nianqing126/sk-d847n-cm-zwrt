@@ -53,6 +53,23 @@ echo "==> Updating and installing feeds..."
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 
+# SK-D847N LuCI cosmetic fix (2026-12-13):
+# The "Really switch protocol?" confirm button shows on every interface on
+# some mobile browsers. Root cause: interfaces.js builds the button's depends
+# against `uci.get(...proto)`, but the protocol dropdown falls back to
+# default 'none' during mobile JS init, so 'none' != saved proto -> button
+# stays visible. Fix: make the dropdown default to the interface's actual
+# saved proto, so the button only appears when the user really changes proto.
+# This is purely cosmetic; it does not touch network config or WOE.
+echo "==> Patching LuCI interfaces.js (auto-detect current protocol)..."
+IFACE_JS="$WORK_DIR/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/interfaces.js"
+if [ -f "$IFACE_JS" ] && grep -q "proto_select.default = 'none';" "$IFACE_JS"; then
+    sed -i "s/proto_select.default = 'none';/proto_select.default = uci.get('network', s.section, 'proto') || 'none';/" "$IFACE_JS"
+    echo "    OK: patched $IFACE_JS"
+else
+    echo "    WARN: interfaces.js not found or upstream changed; skip patch (cosmetic only, safe)"
+fi
+
 echo "==> Configuring skyworth_sk-d847n..."
 cp "$ROOT_DIR/zwrt/defconfig" .config
 rm -rf tmp
