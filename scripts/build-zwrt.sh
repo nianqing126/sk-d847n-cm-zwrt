@@ -38,6 +38,22 @@ done
 echo "==> Copying SK-D847N overlay files..."
 cp -a "$ROOT_DIR"/zwrt/overlay/. "$WORK_DIR/"
 
+# GitHub web-upload drops the executable bit. Restore +x for scripts that are
+# executed directly by procd/hotplug (source-included files do not need this).
+echo "==> Restoring executable bits on overlay scripts..."
+SMP_BASE="$WORK_DIR/target/linux/zte/zx279133/base-files/etc"
+for f in \
+    "$SMP_BASE/hotplug.d/net/30-sk-d847n-rps" \
+    "$SMP_BASE/init.d/sk-d847n-smp" \
+    "$SMP_BASE/uci-defaults/99-sk-d847n-smp" \
+    "$WORK_DIR/package/base-files/files/etc/init.d/boardjson-fix" \
+    "$WORK_DIR/package/base-files/files/etc/uci-defaults/99-boardjson-fix"
+do
+    if [ -f "$f" ]; then
+        chmod +x "$f" && echo "    +x: $(basename "$f")"
+    fi
+done
+
 # next already ships PCIe + pinctrl support (242-pci-zx279133-pcie.patch,
 # 110-pinctrl-zx279133.patch). The legacy overlay files below are duplicates
 # and would make the in-tree 242 patch fail ("pcie-zx279133.c already exists").
