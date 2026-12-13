@@ -2,11 +2,20 @@ name: Build SK-D847N ZWRT Firmware (Linux 7.3.7)
 
 on:
   # push:
-   # branches: [ main ]
-   # tags: [ 'v*' ]
- # pull_request:
- #   branches: [ main ]
+  #   branches: [ main ]
+  #   tags: [ 'v*' ]
+  # pull_request:
+  #   branches: [ main ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（用于固件包与 Release 名称，如 v3.0.2-20261213）'
+        required: true
+        default: 'v3.0.2'
+      changelog:
+        description: '本次修改内容（写入固件包内 CHANGELOG.txt，并作为 Release 说明）'
+        required: true
+        default: '常规构建'
 
 permissions:
   contents: write
@@ -52,23 +61,70 @@ jobs:
           chmod +x scripts/build-zwrt.sh
           ./scripts/build-zwrt.sh
 
+      - name: Generate version & changelog file into firmware package
+        env:
+          FW_VERSION: ${{ inputs.version }}
+          FW_CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          cat > out/VERSION.txt <<EOF
+          SK-D847N ZWRT Firmware
+          ======================
+          Version   : ${FW_VERSION}
+          Release   : ${FW_CHANGELOG}
+          Build Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')
+          Commit    : ${{ github.sha }}
+          Kernel    : Linux 7.3.7
+          Target    : zte/zx279133 (Skyworth SK-D847N)
+          Features  : WOE/WED offload, IPTV, SQM, UPnP, dual-core IRQ/RPS tuning
+          EOF
+          cp out/VERSION.txt out/CHANGELOG.txt
+
+      - name: Refresh SHA256SUMS (include version & changelog)
+        run: |
+          cd out
+          sha256sum \
+            sk-d847n-zwrt-initramfs.itb \
+            sk-d847n-zwrt-sysupgrade.bin \
+            sk-d847n-zwrt.manifest \
+            VERSION.txt \
+            CHANGELOG.txt > SHA256SUMS
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: sk-d847n-zwrt-7.3.7
+          name: SK-D847N-ZWRT-${{ inputs.version }}
           path: |
             out/sk-d847n-zwrt-initramfs.itb
             out/sk-d847n-zwrt-sysupgrade.bin
             out/sk-d847n-zwrt.manifest
+            out/VERSION.txt
+            out/CHANGELOG.txt
             out/SHA256SUMS
 
-      - name: Attach artifacts to GitHub Release (on tag push)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Create/Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          tag_name: ${{ inputs.version }}
+          name: SK-D847N ZWRT ${{ inputs.version }}
+          body: |
+            ## SK-D847N ZWRT 固件 ${{ inputs.version }}
+
+            ### 本次修改内容
+            ${{ inputs.changelog }}
+
+            ### 内置功能
+            - WOE/WED 无线硬件卸载（mt7915e 0-CPU offload）
+            - IPTV / 智能 SQM / UPnP（nftables 版）
+            - 官方 board.json 断电自愈修复
+            - 双核 IRQ 亲和性 + RPS / Packet Steering 调优
+
+            ### 校验
+            各文件 SHA256 见附件 SHA256SUMS。
+            刷机：不保留配置，使用 sysupgrade.bin；救砖用 initramfs.itb。
           files: |
             out/sk-d847n-zwrt-initramfs.itb
             out/sk-d847n-zwrt-sysupgrade.bin
             out/sk-d847n-zwrt.manifest
+            out/VERSION.txt
+            out/CHANGELOG.txt
             out/SHA256SUMS
