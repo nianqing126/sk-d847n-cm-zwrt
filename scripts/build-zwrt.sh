@@ -46,7 +46,6 @@ for f in \
     "$SMP_BASE/hotplug.d/net/30-sk-d847n-rps" \
     "$SMP_BASE/init.d/sk-d847n-smp" \
     "$SMP_BASE/uci-defaults/99-sk-d847n-smp" \
-    "$SMP_BASE/uci-defaults/99-zz-sk-d847n-theme" \
     "$WORK_DIR/package/base-files/files/etc/init.d/boardjson-fix" \
     "$WORK_DIR/package/base-files/files/etc/uci-defaults/99-boardjson-fix"
 do
